@@ -1,0 +1,161 @@
+import requests
+import json
+import time
+import os
+from datetime import datetime, timezone
+
+# ==========================================
+# CONFIGURACIÓN PRINCIPAL (PEGA TUS DATOS AQUÍ)
+# ==========================================
+DISCORD_WEBHOOK_URL = "https://discord.com/api/webhooks/1576964260867612723/HxAbRSxSedX5CyV5fiDGwntKx-BHmgjdkCK6mZ2ZslO93eVxoIRTDyJxvcD9KvdZU_sk"
+CURSEFORGE_API_KEY = "$2a$10$J3PRI2lUbRXtI9YofgqAdu0ocIEYkK40WLuKIbkVyfe1AEKFtuMAK"
+
+# Metas de descargas para avisar
+METAS_DESCARGAS = [1000, 10000]
+
+# Antigüedad máxima del mod en días para considerarlo "en poco tiempo"
+DIAS_MAXIMOS_ANTIGUEDAD = 14
+
+# Intervalo entre cada revisión en segundos (1800 = 30 minutos)
+INTERVALO_REVISION = 1800
+
+ARCHIVO_HISTORIAL = "historial_mods.json"
+
+# ==========================================
+# FUNCIONES DEL SISTEMA (NO TOCAR)
+# ==========================================
+def cargar_historial():
+    if os.path.exists(ARCHIVO_HISTORIAL):
+        with open(ARCHIVO_HISTORIAL, "r", encoding="utf-8") as f:
+            return json.load(f)
+    return {}
+
+def guardar_historial(historial):
+    with open(ARCHIVO_HISTORIAL, "w", encoding="utf-8") as f:
+        json.dump(historial, f, indent=4)
+
+def enviar_alerta_discord(plataforma, nombre, autor, descargas, meta, url, icono_url):
+    color = 0x1BD96A if plataforma == "Modrinth" else 0xF16436
+    
+    embed = {
+        "title": f"🔥 ¡Mod en tendencia en {plataforma}!",
+        "description": f"**{nombre}** ha superado las **{meta:,}** descargas en poco tiempo.",
+        "url": url,
+        "color": color,
+        "fields": [
+            {"name": "Autor", "value": autor, "inline": True},
+            {"name": "Descargas actuales", "value": f"{descargas:,}", "inline": True},
+            {"name": "Plataforma", "value": plataforma, "inline": True}
+        ],
+        "thumbnail": {"url": icono_url} if icono_url else {},
+        "footer": {"text": "Rastreador de Mods • Alerta automática"}
+    }
+
+    payload = {"embeds": [embed]}
+    respuesta = requests.post(DISCORD_WEBHOOK_URL, json=payload)
+    
+    if respuesta.status_code == 204:
+        print(f"[OK] Alerta enviada: {nombre} ({descargas} descargas en {plataforma})")
+    else:
+        print(f"[ERROR] No se pudo enviar a Discord (Código {respuesta.status_code}). Revisa tu URL.")
+
+def revisar_modrinth(historial):
+    url = "https://api.modrinth.com/v2/search"
+    params = {
+        "facets": '[["project_type:mod"]]',
+        "index": "newest",
+        "limit": 50
+    }
+    headers = {"User-Agent": "ModTrendTrackerBot/1.0"}
+    
+    try:
+        resp = requests.get(url, params=params, headers=headers, timeout=15)
+        resp.raise_for_status()
+        datos = resp.json()
+        ahora = datetime.now(timezone.utc)
+        
+        for mod in datos.get("hits", []):
+            mod_id = f"mr_{mod['project_id']}"
+            descargas = mod["downloads"]
+            fecha_creacion = datetime.fromisoformat(mod["date_created"].replace("Z", "+00:00"))
+            dias_activo = (ahora - fecha_creacion).days
+            
+            if dias_activo <= DIAS_MAXIMOS_ANTIGUEDAD:
+                verificar_metas(
+                    historial=historial,
+                    mod_id=mod_id,
+                    plataforma="Modrinth",
+                    nombre=mod["title"],
+                    autor=mod["author"],
+                    descargas=descargas,
+                    url=f"https://modrinth.com{mod['slug']}",
+                    icono_url=mod.get("icon_url", "")
+                )
+    except Exception as e:
+        print(f"[ERROR Modrinth] {e}")
+
+def revisar_curseforge(historial):
+    if not CURSEFORGE_API_KEY or CURSEFORGE_API_KEY == "PEGA_AQUI_TU_API_KEY_DE_CURSEFORGE":
+        return
+
+    url = "https://api.curseforge.com/v1/mods/search"
+    params = {
+        "gameId": 432,
+        "classId": 6,
+        "sortField": 11,
+        "sortOrder": "desc",
+        "pageSize": 50
+    }
+    headers = {
+        "Accept": "application/json",
+        "x-api-key": CURSEFORGE_API_KEY
+    }
+    
+    try:
+        resp = requests.get(url, params=params, headers=headers, timeout=15)
+        resp.raise_for_status()
+        datos = resp.json()
+        ahora = datetime.now(timezone.utc)
+        
+        for mod in datos.get("data", []):
+            mod_id = f"cf_{mod['id']}"
+            descargas = mod["downloadCount"]
+            fecha_creacion = datetime.fromisoformat(mod["dateCreated"].replace("Z", "+00:00"))
+            dias_activo = (ahora - fecha_creacion).days
+            
+            if dias_activo <= DIAS_MAXIMOS_ANTIGUEDAD:
+                autor = mod["authors"][0]["name"] if mod.get("authors") else "Desconocido"
+                icono = mod["logo"]["thumbnailUrl"] if mod.get("logo") else ""
+                
+                verificar_metas(
+                    historial=historial,
+                    mod_id=mod_id,
+                    plataforma="CurseForge",
+                    nombre=mod["name"],
+                    autor=autor,
+                    descargas=descargas,
+                    url=mod["links"]["websiteUrl"],
+                    icono_url=icono
+                )
+    except Exception as e:
+        print(f"[ERROR CurseForge] {e}")
+
+def verificar_metas(historial, mod_id, plataforma, nombre, autor, descargas, url, icono_url):
+    metas_alcanzadas = historial.get(mod_id, [])
+    
+    for meta in sorted(METAS_DESCARGAS):
+        if descargas >= meta and meta not in metas_alcanzadas:
+            enviar_alerta_discord(plataforma, nombre, autor, descargas, meta, url, icono_url)
+            metas_alcanzadas.append(meta)
+            historial[mod_id] = metas_alcanzadas
+
+if __name__ == "__main__":
+    print("Iniciando rastreador de mods populares...")
+    while True:
+        historial = cargar_historial()
+        revisar_modrinth(historial)
+        revisar_curseforge(historial)
+        guardar_historial(historial)
+        
+        print(f"Revisión completada. Esperando {INTERVALO_REVISION // 60} minutos...")
+        time.sleep(INTERVALO_REVISION)
