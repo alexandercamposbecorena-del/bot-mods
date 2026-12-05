@@ -11,7 +11,7 @@ DISCORD_WEBHOOK_URL = "https://discord.com/api/webhooks/1576964260867612723/HxAb
 CURSEFORGE_API_KEY = "$2a$10$J3PRI2lUbRXtI9YofgqAdu0ocIEYkK40WLuKIbkVyfe1AEKFtuMAK"
 
 # Metas de descargas para avisar
-METAS_DESCARGAS = [1000, 100000]
+METAS_DESCARGAS = [100, 100000]
 
 # Antigüedad máxima del mod en días para considerarlo "en poco tiempo"
 DIAS_MAXIMOS_ANTIGUEDAD = 60
