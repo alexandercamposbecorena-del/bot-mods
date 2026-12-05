@@ -14,7 +14,7 @@ CURSEFORGE_API_KEY = "$2a$10$J3PRI2lUbRXtI9YofgqAdu0ocIEYkK40WLuKIbkVyfe1AEKFtuM
 METAS_DESCARGAS = [1000, 100000]
 
 # Antigüedad máxima del mod en días para considerarlo "en poco tiempo"
-DIAS_MAXIMOS_ANTIGUEDAD = 14
+DIAS_MAXIMOS_ANTIGUEDAD = 28
 
 # Intervalo entre cada revisión en segundos (1800 = 30 minutos)
 INTERVALO_REVISION = 60
