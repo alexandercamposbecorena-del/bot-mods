@@ -90,7 +90,7 @@ def revisar_modrinth(historial):
     except Exception as e:
         print(f"[ERROR Modrinth] {e}")
 
-ef revisar_curseforge(historial):
+def revisar_curseforge(historial):
     if not CURSEFORGE_API_KEY or CURSEFORGE_API_KEY == "$2a$10$J3PRI2lUbRXtI9YofgqAdu0ocIEYkK40WLuKIbkVyfe1AEKFtuMAK":
         return
 
