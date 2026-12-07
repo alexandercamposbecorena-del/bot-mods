@@ -17,7 +17,7 @@ METAS_DESCARGAS = [1000, 100000]
 DIAS_MAXIMOS_ANTIGUEDAD = 28
 
 # Intervalo entre cada revisión en segundos (1800 = 30 minutos)
-INTERVALO_REVISION = 60
+INTERVALO_REVISION = 50
 
 ARCHIVO_HISTORIAL = "historial_mods.json"
 
