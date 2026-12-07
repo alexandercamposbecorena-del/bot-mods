@@ -60,11 +60,12 @@ def enviar_alerta_discord(plataforma, nombre, autor, descargas, meta, url, icono
         print(f"[ERROR] No se pudo enviar a Discord (Código {respuesta.status_code}). Revisa tu URL.")
 
 def revisar_modrinth(historial):
+    # ✅ CAMBIO: Buscar por descargas (trending) y aumentar el límite a 100
     url = "https://api.modrinth.com/v2/search"
     params = {
         "facets": '[["project_type:mod"]]',
-        "index": "newest",
-        "limit": 50
+        "index": "downloads", # Busca los que más descargas están teniendo
+        "limit": 100          # Trae 100 resultados en vez de 50
     }
     headers = {"User-Agent": "ModTrendTrackerBot/1.0"}
     
@@ -82,14 +83,9 @@ def revisar_modrinth(historial):
             
             if dias_activo <= DIAS_MAXIMOS_ANTIGUEDAD:
                 verificar_metas(
-                    historial=historial,
-                    mod_id=mod_id,
-                    plataforma="Modrinth",
-                    nombre=mod["title"],
-                    autor=mod["author"],
-                    descargas=descargas,
-                    url=f"https://modrinth.com{mod['slug']}",
-                    icono_url=mod.get("icon_url", "")
+                    historial=historial, mod_id=mod_id, plataforma="Modrinth",
+                    nombre=mod["title"], autor=mod["author"], descargas=descargas,
+                    url=f"https://modrinth.com{mod['slug']}", icono_url=mod.get("icon_url", "")
                 )
     except Exception as e:
         print(f"[ERROR Modrinth] {e}")
@@ -98,18 +94,16 @@ def revisar_curseforge(historial):
     if not CURSEFORGE_API_KEY or CURSEFORGE_API_KEY == "PEGA_AQUI_TU_API_KEY_DE_CURSEFORGE":
         return
 
+    # ✅ CAMBIO: SortField 6 es "Popularidad" y 1 es "Fecha de creación". Usaremos 1 (nuevos)
     url = "https://api.curseforge.com/v1/mods/search"
     params = {
         "gameId": 432,
         "classId": 6,
-        "sortField": 11,
+        "sortField": 1, # 1 = Ordenar por fecha de creación (para ver los nuevos)
         "sortOrder": "desc",
         "pageSize": 50
     }
-    headers = {
-        "Accept": "application/json",
-        "x-api-key": CURSEFORGE_API_KEY
-    }
+    headers = {"Accept": "application/json", "x-api-key": CURSEFORGE_API_KEY}
     
     try:
         resp = requests.get(url, params=params, headers=headers, timeout=15)
@@ -128,14 +122,9 @@ def revisar_curseforge(historial):
                 icono = mod["logo"]["thumbnailUrl"] if mod.get("logo") else ""
                 
                 verificar_metas(
-                    historial=historial,
-                    mod_id=mod_id,
-                    plataforma="CurseForge",
-                    nombre=mod["name"],
-                    autor=autor,
-                    descargas=descargas,
-                    url=mod["links"]["websiteUrl"],
-                    icono_url=icono
+                    historial=historial, mod_id=mod_id, plataforma="CurseForge",
+                    nombre=mod["name"], autor=autor, descargas=descargas,
+                    url=mod["links"]["websiteUrl"], icono_url=icono
                 )
     except Exception as e:
         print(f"[ERROR CurseForge] {e}")
