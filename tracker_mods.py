@@ -90,44 +90,48 @@ def revisar_modrinth(historial):
     except Exception as e:
         print(f"[ERROR Modrinth] {e}")
 
-def revisar_curseforge(historial):
-    if not CURSEFORGE_API_KEY or CURSEFORGE_API_KEY == "PEGA_AQUI_TU_API_KEY_DE_CURSEFORGE":
+ef revisar_curseforge(historial):
+    if not CURSEFORGE_API_KEY or CURSEFORGE_API_KEY == "$2a$10$J3PRI2lUbRXtI9YofgqAdu0ocIEYkK40WLuKIbkVyfe1AEKFtuMAK":
         return
 
-    # ✅ CAMBIO: SortField 6 es "Popularidad" y 1 es "Fecha de creación". Usaremos 1 (nuevos)
     url = "https://api.curseforge.com/v1/mods/search"
-    params = {
-        "gameId": 432,
-        "classId": 6,
-        "sortField": 1, # 1 = Ordenar por fecha de creación (para ver los nuevos)
-        "sortOrder": "desc",
-        "pageSize": 50
-    }
     headers = {"Accept": "application/json", "x-api-key": CURSEFORGE_API_KEY}
-    
-    try:
-        resp = requests.get(url, params=params, headers=headers, timeout=15)
-        resp.raise_for_status()
-        datos = resp.json()
-        ahora = datetime.now(timezone.utc)
+    ahora = datetime.now(timezone.utc)
+
+    # Vamos a revisar las primeras 4 páginas de resultados (50 mods por página = 200 mods)
+    for pagina in range(4):
+        params = {
+            "gameId": 432,
+            "classId": 6,
+            "sortField": 1,       # 1 = Ordenar por fecha de creación (los más nuevos primero)
+            "sortOrder": "desc",
+            "pageSize": 50,       # La API permite un máximo de 50 por página
+            "index": pagina * 50  # El índice para saltar a la siguiente página
+        }
         
-        for mod in datos.get("data", []):
-            mod_id = f"cf_{mod['id']}"
-            descargas = mod["downloadCount"]
-            fecha_creacion = datetime.fromisoformat(mod["dateCreated"].replace("Z", "+00:00"))
-            dias_activo = (ahora - fecha_creacion).days
+        try:
+            resp = requests.get(url, params=params, headers=headers, timeout=15)
+            resp.raise_for_status()
+            datos = resp.json()
             
-            if dias_activo <= DIAS_MAXIMOS_ANTIGUEDAD:
-                autor = mod["authors"][0]["name"] if mod.get("authors") else "Desconocido"
-                icono = mod["logo"]["thumbnailUrl"] if mod.get("logo") else ""
+            for mod in datos.get("data", []):
+                mod_id = f"cf_{mod['id']}"
+                descargas = mod["downloadCount"]
+                fecha_creacion = datetime.fromisoformat(mod["dateCreated"].replace("Z", "+00:00"))
+                dias_activo = (ahora - fecha_creacion).days
                 
-                verificar_metas(
-                    historial=historial, mod_id=mod_id, plataforma="CurseForge",
-                    nombre=mod["name"], autor=autor, descargas=descargas,
-                    url=mod["links"]["websiteUrl"], icono_url=icono
-                )
-    except Exception as e:
-        print(f"[ERROR CurseForge] {e}")
+                if dias_activo <= DIAS_MAXIMOS_ANTIGUEDAD:
+                    autor = mod["authors"][0]["name"] if mod.get("authors") else "Desconocido"
+                    icono = mod["logo"]["thumbnailUrl"] if mod.get("logo") else ""
+                    
+                    verificar_metas(
+                        historial=historial, mod_id=mod_id, plataforma="CurseForge",
+                        nombre=mod["name"], autor=autor, descargas=descargas,
+                        url=mod["links"]["websiteUrl"], icono_url=icono
+                    )
+        except Exception as e:
+            print(f"[ERROR CurseForge en página {pagina}] {e}")
+            break # Si hay un error, detenemos el bucle para no saturar la API
 
 def verificar_metas(historial, mod_id, plataforma, nombre, autor, descargas, url, icono_url):
     metas_alcanzadas = historial.get(mod_id, [])
